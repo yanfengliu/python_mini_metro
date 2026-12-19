@@ -54,7 +54,7 @@ The designated coordinator reads `../fleet/docs/skills/coordinator.md` before pl
 
 ## Gates
 
-- Python is pinned to 3.13 by `environment.yml` (`python=3.13`, conda env `py313`) — the env the Python gates below run in. Three places carry their own copy of that number and are bumped with it: `pyproject.toml` (ruff `target-version`), CI (`.github/workflows/test.yml`), and the lockfile re-resolution (`uv pip compile --python-version 3.13`).
+- Python is pinned to 3.13 by `environment.yml` (`python=3.13`, conda env `py313`) — the env the Python gates below run in. Three places carry their own copy of that number and are bumped with it: `pyproject.toml` (ruff `target-version`), CI (`.github/workflows/test.yml`), and the lockfile re-resolution (`uv pip compile --python-version 3.13`). Parity across `environment.yml`, `pyproject.toml`, and `.github/workflows/test.yml` is enforced by `test/test_repo_hygiene.py`.
 - Every code or behavior change: full unit suite in `py313` — `python -m unittest -v`.
 - Any change under `test/`, `scripts/` or `src/`: also run `python scripts/run_without_rl_extras.py -m unittest`. It hides the RL extras, which a development machine has and CI's `build` job does not, so a test that reaches for torch, Stable-Baselines3, sb3-contrib, tensorboard or Pillow without skipping is caught here instead of in CI. It hides those five roots and nothing else, so it says nothing about any other difference between a laptop and a runner. A test that skips itself in `build` must be named in the `rl-smoke` module list, or it runs nowhere.
 - Changed Python files: `python -m ruff check <files>` and `python -m ruff format --check <files>`.
@@ -66,29 +66,27 @@ The designated coordinator reads `../fleet/docs/skills/coordinator.md` before pl
 ## Environment
 
 - `conda activate py313`; install from `requirements-locked.txt` (RL extras: `requirements-rl-locked.txt`).
-- Machine-local fallbacks when shell activation is not applied: use `C:\Users\38909\miniconda3\envs\py313\python.exe` directly, and `C:\Users\38909\miniconda3\Scripts\conda.exe` when `conda` is not on PATH. These paths are machine-specific — portable docs and scripts use `conda activate py313` plus `python ...`.
+- Portable docs and scripts use `conda activate py313` plus `python ...` (keep machine-specific interpreter paths out of tracked files).
 - Recursive loop: Node ≥ 20.6; `npm run setup:civ-engine` is the canonical cross-platform materialize/build/install/verify command for the ignored `/.civ-engine-pin/` checkout, and `node scripts/civ-engine-setup.mjs --verify-only` is the strict read-only check.
 - Bootstrap boundary: the tracked `package.json` and `.npmrc`, selected top-level npm and Node executables, and their pre-start environment/configuration are trusted for canonical setup and guarded commands. The entry-point assertion detects non-empty `NODE_OPTIONS` or `process.execArgv` after module startup and refuses later effects, but Node can already have executed a preload, so no Node code can undo or attest caller-selected bootstrap overrides. Once setup starts cleanly, its Git/npm/build children still receive the scrubbed allowlisted environment; do not confuse that child isolation with sanitizing the already-started setup process.
 - After clean startup, the setup command fails closed on unsafe or shadowed resolution, foreign or ownership-changed active setup artifacts, any non-generated pin byte that differs from `HEAD`, root install-graph or exact `.npmrc` drift, and substituted npm/TypeScript executables; npm runs only for the pin dependency graph as the Node-distribution CLI through `process.execPath`, the build runs only the pin-local TypeScript CLI, and root repair exclusively creates a missing exact symlink/junction after contract validation without invoking root npm or replacing a stale slot. `--verify-only --allow-dirty` is reserved for recursive execution, and the public command body selects it only when the shared recursive parser sees `--allow-dirty` in an option position rather than as a consumed value; tests and standalone verification stay strict.
 
 ## Session start
 
-Read `ARCHITECTURE.md` and `README.md`; also `GAME_RULES.md` when touching game mechanics, progression, balancing, controls, rendering rules, station/passenger/metro behavior, or programmatic game actions. Check current validation status rather than assuming the baseline is clean.
+Read `README.md`; also `GAME_RULES.md` when touching game mechanics, progression, balancing, controls, rendering rules, station/passenger/metro behavior, or programmatic game actions. Check current validation status rather than assuming the baseline is clean.
 
 ## Invariants & boundaries
 
 - TDD for behavior changes: tests first, testing the app-experience and mechanism contract, not implementation details.
-- Locally high-risk (escalates to multi-cli-review): process/workflow docs (`AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md`, `GAME_RULES.md`, `.github/workflows/*`, `pyproject.toml`, `environment.yml`), public API changes in `src/env.py` or `src/mediator.py`, new architectural boundaries, and substantive game-mechanic or balance/config changes in `src/` (including `src/config.py`).
+- Locally high-risk (escalates to multi-cli-review): process/workflow docs (`AGENTS.md`, `CLAUDE.md`, `GAME_RULES.md`, `.github/workflows/*`, `pyproject.toml`, `environment.yml`), public API changes in `src/env.py` or `src/mediator.py`, new architectural boundaries, and substantive game-mechanic or balance/config changes in `src/` (including `src/config.py`).
 - Check `git status --short --branch` before editing; preserve unrelated user changes, including deleted files. Keep generated caches (`.pytest_cache`, `.ruff_cache`, `.coverage`, `__pycache__`) out of commits.
 - Keep files small and focused (under 500 LOC, hard ceiling 1000) — split rather than grow god-objects.
 - Visual changes: prefer deterministic surface-based tests or screenshots (`pygame.Surface`, `pygame.image.save`, pixel/array comparison); when impractical, run `python src/main.py` in `py313`, verify manually, and record what was checked.
 
 ## Conventions
 
-- The canon devlog is this repo's only log — there is no changelog. Entries go under the latest `## YYYY-MM-DD` section of `docs/devlog/summary.md`, or a new dated section when the date changes; skip pure test-run notes and redundant bookkeeping. Historical note: entries written before 2026-08-07 are detailed-grade paragraphs sitting in the summary, from when this file was `PROGRESS.md` and predated the canon split; new work writes a short line here and puts the detail in `docs/devlog/detailed/`.
 - `README.md`: install/run instructions, manual controls, public programmatic API, user-facing behavior.
 - `GAME_RULES.md`: game mechanics, progression, scoring, spawning, route behavior, controls, balance.
-- `ARCHITECTURE.md`: file layout, new/removed modules, meaningful boundary or data-flow changes only — not test-only, wording-only, or narrow implementation changes.
 - `docs/rl-model-selection.md` records the RL model-selection decision for the player-pixel task.
 - Do not create or reference documentation trees that don't exist here unless the user explicitly asks to introduce one.
 - Multi-CLI review mechanics and pins live in the fleet runbook `../fleet/docs/skills/multi-cli-review.md`. Local delta: reviews here are driven from PowerShell, where a multi-line prompt splits into unexpected arguments — pass the prompt as a single quoted string (or via a file) rather than relying on line continuation.
